@@ -100,9 +100,19 @@ function parsePool(p: any): PoolLite {
 export async function tokensMulti(mints: string[]): Promise<Record<string, TokenMarket>> {
   const out: Record<string, TokenMarket> = {}
   const uniq = [...new Set(mints)]
+  let failed = 0
+  let firstErr: unknown
   for (let i = 0; i < uniq.length; i += 30) {
     const chunk = uniq.slice(i, i + 30)
-    const j = await cg(`/onchain/networks/solana/tokens/multi/${chunk.join(',')}`, { include: 'top_pools' })
+    // One rate-limited chunk should not blank a whole 300-token bag: skip it, keep the rest.
+    let j: any
+    try {
+      j = await cg(`/onchain/networks/solana/tokens/multi/${chunk.join(',')}`, { include: 'top_pools' })
+    } catch (e) {
+      failed++
+      firstErr ??= e
+      continue
+    }
     const pools: Record<string, PoolLite> = {}
     for (const inc of j.included ?? []) if (inc.type === 'pool') pools[inc.id] = parsePool(inc)
     for (const d of j.data ?? []) {
@@ -124,6 +134,7 @@ export async function tokensMulti(mints: string[]): Promise<Record<string, Token
       }
     }
   }
+  if (failed && !Object.keys(out).length) throw firstErr instanceof Error ? firstErr : new Error('CoinGecko request failed')
   return out
 }
 
@@ -175,7 +186,7 @@ export type LiquidityEvent = { kind: 'add' | 'remove'; usd: number; ts: string; 
 // /onchain/networks/solana/pools/{pool}/liquidity_events (Analyst plan)
 export async function liquidityEvents(pool: string): Promise<LiquidityEvent[] | null> {
   try {
-    const j = await cg(`/onchain/networks/solana/pools/${pool}/liquidity_events`)
+    const j = await cg(`/onchain/networks/solana/pools/${pool}/liquidity_events`, { per_page: 50 })
     return (j.data ?? []).map((e: any) => ({
       kind: e.attributes.kind,
       usd: num(e.attributes.volume_in_usd) ?? 0,

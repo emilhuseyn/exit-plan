@@ -21,4 +21,7 @@ export const DEFAULT_THRESHOLDS = {
 
 // Wallets anyone can open from the "Try a public wallet" list. These are
 // protocol-owned addresses published by their projects, not personal wallets.
-export const SAMPLE_WALLETS: { label: string; address: string }[] = []
+// Source: github.com/pump-fun/pump-public-docs, docs/PUMP_PROGRAM_README.md (fee_recipients).
+export const SAMPLE_WALLETS: { label: string; address: string }[] = [
+  { label: 'Pump.fun protocol fee wallet', address: 'CebN5WGQ4jvEPvsVU4EoHEpgzq1VV7AbicfhtW4xC9iM' },
+]
