@@ -1,0 +1,17 @@
+node_modules/
+*.log
+.env
+.env.*
+!.env.example
+*.apk
+*.aab
+*.jks
+*.keystore
+!debug.keystore
+app/android/
+app/.agents/
+app/.claude/
+.claude/
+.vercel/
+proxy/.vercel/
+release/
