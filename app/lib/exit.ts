@@ -1,10 +1,10 @@
 // The core idea: a wallet shows a "paper" value (balance x price). For long-tail
 // tokens the money you can actually get out is smaller, sometimes much smaller.
 // This module prices every holding both ways and explains the gap.
-import { lastDataSource, LiquidityEvent, liquidityEvents, PoolLite, poolTrades, TokenInfo, tokenInfo, TokenMarket, tokensMulti, topHolders, Holder, Trade, walletBalances } from './cg'
+import { lastDataSource, LiquidityEvent, liquidityEvents, PoolLite, poolTrades, TokenInfo, tokenInfo, TokenMarket, tokensMulti, topHolders, Holder, Trade, trendingTokens, walletBalances } from './cg'
 import { quote, JupQuote } from './jup'
 import { holdingsFromRpc } from './rpc'
-import { USDC_MINT } from './config'
+import { USDC_MINT, USDT_MINT, WSOL_MINT } from './config'
 
 export type Door = 'open' | 'narrowing' | 'closing' | 'unknown'
 
@@ -39,12 +39,23 @@ export type BagReport = {
   exitUsd: number
   haircutUsd: number
   source: string
-  holdingsSource: 'coingecko-wallet' | 'solana-rpc'
+  holdingsSource: 'coingecko-wallet' | 'solana-rpc' | 'demo'
+  // token accounts left out of a very large wallet read over RPC
+  truncated: number
   ts: number
 }
 
 const MIN_PAPER_USD = 1
 const MAX_QUOTED = 25
+// Without the Coingecko wallet API (which ranks holdings), a wallet read over
+// RPC is priced in batches of 30; cap it so huge protocol wallets stay usable.
+const MAX_RPC_MINTS = 300
+
+// The demo bag: a hypothetical position in each of today's trending Solana
+// tokens (Coingecko trending pools), priced and exit-quoted like a real wallet.
+export const DEMO_BAG = 'demo:trending'
+export const DEMO_POSITION_USD = 1000
+const DEMO_TOKENS = 10
 
 // For a constant-product pool holding R dollars on each side, selling x dollars
 // moves the price by about x / (R + x). Summing over the token's pools, about
@@ -150,20 +161,49 @@ export async function exitQuote(mint: string, rawAmount: string, paperUsd: numbe
   }
 }
 
+type BaseHolding = { mint: string; amount: number; rawAmount: string; decimals: number; symbol?: string; name?: string }
+
 export async function buildBag(owner: string, onProgress?: (msg: string) => void): Promise<BagReport> {
+  if (owner === DEMO_BAG) return buildDemoBag(onProgress)
   onProgress?.('Reading holdings')
-  let base: { mint: string; amount: number; rawAmount: string; decimals: number; symbol?: string; name?: string }[] = []
+  let base: BaseHolding[] = []
   let holdingsSource: BagReport['holdingsSource'] = 'coingecko-wallet'
+  let truncated = 0
   const fromCg = await walletBalances(owner).catch(() => null)
   if (fromCg && fromCg.length) {
     base = fromCg.map((h) => ({ mint: h.mint, amount: h.amount, rawAmount: h.rawAmount, decimals: h.decimals, symbol: h.symbol, name: h.name }))
   } else {
     holdingsSource = 'solana-rpc'
     base = await holdingsFromRpc(owner)
+    if (base.length > MAX_RPC_MINTS) {
+      truncated = base.length - MAX_RPC_MINTS
+      base = base.slice(0, MAX_RPC_MINTS)
+    }
   }
-
-  onProgress?.(`Pricing ${base.length} tokens with CoinGecko`)
+  onProgress?.(`Pricing ${base.length} tokens with Coingecko`)
   const markets: Record<string, TokenMarket> = base.length ? await tokensMulti(base.map((b) => b.mint)) : {}
+  return priceBag(owner, base, markets, holdingsSource, truncated, onProgress)
+}
+
+async function buildDemoBag(onProgress?: (msg: string) => void): Promise<BagReport> {
+  onProgress?.('Reading Coingecko trending pools')
+  const skip = new Set([WSOL_MINT, USDC_MINT, USDT_MINT])
+  const picks = (await trendingTokens()).filter((t) => !skip.has(t.mint)).slice(0, DEMO_TOKENS)
+  onProgress?.(`Pricing ${picks.length} trending tokens with Coingecko`)
+  const markets = await tokensMulti(picks.map((t) => t.mint))
+  const base: BaseHolding[] = []
+  for (const t of picks) {
+    const m = markets[t.mint]
+    if (!m?.priceUsd || m.decimals == null) continue
+    const amount = DEMO_POSITION_USD / m.priceUsd
+    const raw = BigInt(Math.floor(amount * 10 ** m.decimals))
+    if (raw <= 0n) continue
+    base.push({ mint: t.mint, amount: Number(raw) / 10 ** m.decimals, rawAmount: raw.toString(), decimals: m.decimals, symbol: m.symbol, name: m.name })
+  }
+  return priceBag(DEMO_BAG, base, markets, 'demo', 0, onProgress)
+}
+
+async function priceBag(owner: string, base: BaseHolding[], markets: Record<string, TokenMarket>, holdingsSource: BagReport['holdingsSource'], truncated: number, onProgress?: (msg: string) => void): Promise<BagReport> {
 
   const rows: HoldingRow[] = base.map((b) => {
     const m = markets[b.mint]
@@ -216,6 +256,7 @@ export async function buildBag(owner: string, onProgress?: (msg: string) => void
     haircutUsd: Math.max(0, paperUsd - exitUsd),
     source: lastDataSource(),
     holdingsSource,
+    truncated,
     ts: Date.now(),
   }
 }

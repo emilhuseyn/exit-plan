@@ -8,10 +8,18 @@ import { useStore } from '@/lib/store'
 
 // The bag on screen is the connected wallet, or any address the user chose to
 // look at (read-only).
+// After a restart wallet-ui restores the account from its JSON cache: publicKey
+// is revived as a PublicKey but address comes back as a plain string.
+export function accountAddress(account: { address: unknown; publicKey?: unknown } | null | undefined): string | null {
+  if (!account) return null
+  const k: any = account.publicKey ?? account.address
+  return typeof k === 'string' ? k : (k?.toBase58?.() ?? null)
+}
+
 export function useWalletView() {
   const { account } = useMobileWallet()
   const viewAddress = useStore((s) => s.viewAddress)
-  const own = account?.address.toBase58() ?? null
+  const own = accountAddress(account)
   const address = viewAddress ?? own
   return { address, own, isOwn: !!own && address === own }
 }

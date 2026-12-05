@@ -1,30 +1,55 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons'
+import Clipboard from '@react-native-clipboard/clipboard'
 import { useMobileWallet } from '@wallet-ui/react-native-web3js'
-import { useMutation } from '@tanstack/react-query'
+import { accountAddress } from '@/components/use-wallet-view'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import React from 'react'
-import { Alert, Linking, Pressable, View } from 'react-native'
+import { Alert, Linking, Pressable, ToastAndroid, View } from 'react-native'
 import { Attribution, Btn, C, Card, Chip, KV, Screen, T } from '@/components/ui'
 import { DEFAULT_THRESHOLDS, PROXY_URL } from '@/lib/config'
 import { short, usd } from '@/lib/format'
 import { devnetConnection } from '@/lib/rpc'
 import { setState, useStore } from '@/lib/store'
-import { LAMPORTS_PER_SOL } from '@solana/web3.js'
+import { LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js'
 
 export default function SettingsScreen() {
   const { account, disconnect } = useMobileWallet()
+  const own = accountAddress(account)
   const network = useStore((s) => s.network)
   const t = useStore((s) => s.thresholds)
 
   const airdrop = useMutation({
     mutationFn: async () => {
-      if (!account) throw new Error('No wallet')
+      if (!own) throw new Error('No wallet')
       const c = devnetConnection()
-      const sig = await c.requestAirdrop(account.address, LAMPORTS_PER_SOL)
+      const pk = new PublicKey(own)
+      const sig = await c.requestAirdrop(pk, LAMPORTS_PER_SOL)
       await c.confirmTransaction(sig, 'confirmed')
-      return (await c.getBalance(account.address)) / LAMPORTS_PER_SOL
+      return (await c.getBalance(pk)) / LAMPORTS_PER_SOL
     },
     onSuccess: (bal) => Alert.alert('Devnet SOL received', `Balance: ${bal} SOL`),
-    onError: (e: any) => Alert.alert('Airdrop failed', `${String(e?.message ?? e).slice(0, 160)}\n\nThe devnet faucet is rate limited. faucet.solana.com also works.`),
+    // The devnet RPC faucet is closed on public devnet (error 410), so the web
+    // faucet is the fallback, with the address already on the clipboard.
+    onError: () => {
+      if (own) Clipboard.setString(own)
+      Alert.alert('Use the web faucet', 'The devnet RPC faucet is closed. Your address is copied: paste it at faucet.solana.com and ask for devnet SOL (0.1 SOL is plenty).', [
+        { text: 'Later', style: 'cancel' },
+        { text: 'Open faucet', onPress: () => void Linking.openURL('https://faucet.solana.com/') },
+      ])
+    },
+  })
+
+  const copyAddress = () => {
+    if (!own) return
+    Clipboard.setString(own)
+    ToastAndroid.show('Wallet address copied', ToastAndroid.SHORT)
+  }
+
+  const balance = useQuery({
+    queryKey: ['devnet-balance', own],
+    queryFn: async () => (await devnetConnection().getBalance(new PublicKey(own!))) / LAMPORTS_PER_SOL,
+    enabled: !!own && network === 'devnet',
+    refetchInterval: 15_000,
   })
 
   const setT = (k: keyof typeof DEFAULT_THRESHOLDS, v: number) => void setState((s) => ({ thresholds: { ...s.thresholds, [k]: v } }))
@@ -32,7 +57,9 @@ export default function SettingsScreen() {
   return (
     <Screen>
       <Card title="Wallet">
-        <KV k="Connected" v={account ? short(account.address.toBase58(), 6) : 'none'} />
+        <Pressable onPress={copyAddress}>
+          <KV k="Connected (tap to copy)" v={own ? short(own, 6) : 'none'} />
+        </Pressable>
         <Btn title="Disconnect" kind="ghost" icon="link-off" onPress={() => void disconnect()} style={{ marginTop: 8 }} />
       </Card>
 
@@ -44,7 +71,12 @@ export default function SettingsScreen() {
         <T small muted style={{ marginTop: 8 }}>
           Bags and prices are always read from mainnet through Coingecko. The network only decides where armed exits are created and sent. Devnet arms the same nonce-based exit with a memo instead of a swap, so you can test the whole flow with the Fake Wallet.
         </T>
-        {network === 'devnet' ? <Btn title="Get 1 devnet SOL" kind="quiet" icon="water-drop" busy={airdrop.isPending} onPress={() => airdrop.mutate()} style={{ marginTop: 10 }} /> : null}
+        {network === 'devnet' ? (
+          <>
+            <KV k="Devnet balance" v={balance.data != null ? `${balance.data.toFixed(4)} SOL` : '-'} />
+            <Btn title="Get devnet SOL" kind="quiet" icon="water-drop" busy={airdrop.isPending} onPress={() => airdrop.mutate()} style={{ marginTop: 10 }} />
+          </>
+        ) : null}
       </Card>
 
       <Card title="Alarm thresholds">

@@ -71,11 +71,13 @@ export async function runGuard(origin: 'foreground' | 'background' | 'manual') {
         hit = true
         why = `liquidity ${usd(reserveUsd, { compact: true })} <= ${usd(p.trigger.belowUsd, { compact: true })}`
       }
+      // A blocked exit is retried on every check; alarm when it first gets blocked, not every 30 s.
+      const blockedRecently = !!p.lastCheck?.note && !p.lastCheck.note.startsWith('Trigger hit') && now - p.lastCheck.ts < 2 * 3600_000
       await updatePlan(p.id, { lastCheck: { ts: now, priceUsd, reserveUsd, note: hit ? `Trigger hit: ${why}` : undefined } })
       if (hit) {
         const r = await firePlan(p, why)
         if (r.ok) await alarm(`Exit fired: ${p.symbol}`, `${why}. Sent your pre-signed exit (${p.network}).`, `/plans`)
-        else await alarm(`Exit blocked: ${p.symbol}`, `${why}. ${r.error}`, `/plans`)
+        else if (!blockedRecently) await alarm(`Exit blocked: ${p.symbol}`, `${why}. ${r.error}`, `/plans`)
       }
     }
 

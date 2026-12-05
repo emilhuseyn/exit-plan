@@ -65,7 +65,8 @@
           "color": "#F5B400"
         }
       ],
-      "expo-background-task"
+      "expo-background-task",
+      "./plugins/with-windows-build-fixes"
     ],
     "experiments": {
       "reactCompiler": true,

@@ -138,7 +138,7 @@ export default function ArmScreen() {
               </>
             ) : (
               <>
-                Fires when total pool liquidity is at or below <T bold style={{ color: C.exit }}>{usd(triggerReserve, { compact: true })}</T> (now {usd(reserveNow, { compact: true })}). This catches a rug pull before the price chart shows it.
+                Fires when the {p.symbol} held in its pools (Coingecko total reserve) is at or below <T bold style={{ color: C.exit }}>{usd(triggerReserve, { compact: true })}</T> (now {usd(reserveNow, { compact: true })}). This catches a rug pull before the price chart shows it.
               </>
             )}
           </T>
@@ -170,7 +170,7 @@ export default function ArmScreen() {
 
         <Card title="What happens">
           {[
-            ['account-balance', 'Your wallet creates a small nonce account for this plan (about 0.0015 SOL rent, returned when you cancel).'],
+            ['account-balance', 'Your wallet creates a small nonce account for this plan (about 0.001 SOL rent on mainnet, returned when you cancel).'],
             ['draw', 'You sign the exit once. Its blockhash is the nonce, so the signature does not expire.'],
             ['phone-android', 'Your phone keeps the signed transaction and checks Coingecko: every 30 s while open, about every 15 min in the background.'],
             ['bolt', 'When the trigger hits, the phone simulates and then sends it. No server and no bot holds your keys.'],

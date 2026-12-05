@@ -5,7 +5,7 @@ import React, { useState } from 'react'
 import { Alert, Linking, View } from 'react-native'
 import { Attribution, Big, Btn, C, Card, DoorBadge, KV, Loading, Screen, T, TokenIcon } from '@/components/ui'
 import { useSigner, useWalletView } from '@/components/use-wallet-view'
-import { buildTokenReport, exitQuote, judgeDoor, safeSellUsd } from '@/lib/exit'
+import { buildTokenReport, DEMO_BAG, exitQuote, judgeDoor, safeSellUsd } from '@/lib/exit'
 import { amount as fmtAmount, ago, pct, price as fmtPrice, short, usd } from '@/lib/format'
 import { quote, swapTransaction } from '@/lib/jup'
 import { mainnetConnection } from '@/lib/rpc'
@@ -18,7 +18,7 @@ export default function TokenScreen() {
   const mint = p.mint
   const raw = p.raw ?? '0'
   const amt = Number(p.amount ?? 0)
-  const { isOwn, own } = useWalletView()
+  const { isOwn, own, address } = useWalletView()
   const network = useStore((s) => s.network)
   const watched = useStore((s) => s.watch[mint])
   const qc = useQueryClient()
@@ -150,7 +150,7 @@ export default function TokenScreen() {
             <Card title="How much can leave at once">
               <Big size={22}>{usd(safe)}</Big>
               <T muted small>
-                Sell size for about 1% price impact, from {usd(m.reserveUsd, { compact: true })} of pool reserves across {m.pools.length} pool(s).
+                Sell size for about 1% price impact, from {usd(m.reserveUsd, { compact: true })} of {m.symbol} sitting in {m.pools.length} pool(s) (Coingecko total reserve, token side).
                 {paperUsd > safe && safe > 0 ? ` Your position needs about ${Math.ceil(paperUsd / safe)} slices to leave quietly.` : ''}
               </T>
             </Card>
@@ -204,9 +204,18 @@ export default function TokenScreen() {
                   />
                   {network === 'mainnet' ? <Btn title="Exit now (sell all to USDC)" icon="logout" kind="danger" busy={exiting} onPress={() => void exitNow()} /> : null}
                 </>
+              ) : amt > 0 && own && network === 'devnet' ? (
+                // Rehearsal on someone else's bag: the connected wallet signs the devnet memo exit for this position.
+                <Btn
+                  title="Rehearse an armed exit (devnet)"
+                  icon="bolt"
+                  onPress={() =>
+                    router.push({ pathname: '/(tabs)/bag/arm', params: { mint, raw, amount: String(amt), decimals: p.decimals ?? '0', symbol: m.symbol, price: String(m.priceUsd ?? ''), reserve: String(m.reserveUsd) } })
+                  }
+                />
               ) : amt > 0 ? (
                 <T small muted style={{ textAlign: 'center' }}>
-                  Read-only view. Connect this wallet to arm or run an exit.
+                  {address === DEMO_BAG ? 'Demo position.' : 'Read-only view. Connect this wallet to arm or run an exit, or'} Switch Settings to Devnet to rehearse an armed exit on this position.
                 </T>
               ) : null}
             </View>

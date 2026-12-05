@@ -7,6 +7,7 @@ export const JUP_API = 'https://lite-api.jup.ag/swap/v1'
 
 export const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 export const WSOL_MINT = 'So11111111111111111111111111111111111111112'
+export const USDT_MINT = 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB'
 export const MEMO_PROGRAM = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr'
 
 export const CG_ATTRIBUTION_URL = 'https://www.coingecko.com/en/api?utm_source=exitplan&utm_medium=referral'
@@ -21,7 +22,6 @@ export const DEFAULT_THRESHOLDS = {
 
 // Wallets anyone can open from the "Try a public wallet" list. These are
 // protocol-owned addresses published by their projects, not personal wallets.
-// Source: github.com/pump-fun/pump-public-docs, docs/PUMP_PROGRAM_README.md (fee_recipients).
-export const SAMPLE_WALLETS: { label: string; address: string }[] = [
-  { label: 'Pump.fun protocol fee wallet', address: 'CebN5WGQ4jvEPvsVU4EoHEpgzq1VV7AbicfhtW4xC9iM' },
-]
+// (Pump.fun's fee wallets were tried: they hold 4k-470k token accounts, too many
+// to read without the Coingecko wallet API. The demo bag covers judges instead.)
+export const SAMPLE_WALLETS: { label: string; address: string }[] = []

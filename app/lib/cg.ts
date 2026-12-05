@@ -150,6 +150,21 @@ export type TokenInfo = {
   description: string | null
 }
 
+// /onchain/networks/solana/trending_pools: today's trending Solana pools, one
+// entry per base token, in Coingecko's trending order.
+export async function trendingTokens(): Promise<{ mint: string; pool: PoolLite }[]> {
+  const j = await cg(`/onchain/networks/solana/trending_pools`, { page: 1 })
+  const seen = new Set<string>()
+  const out: { mint: string; pool: PoolLite }[] = []
+  for (const p of j.data ?? []) {
+    const pool = parsePool(p)
+    if (!pool.baseMint || seen.has(pool.baseMint)) continue
+    seen.add(pool.baseMint)
+    out.push({ mint: pool.baseMint, pool })
+  }
+  return out
+}
+
 // /onchain/networks/solana/tokens/{address}/info
 export async function tokenInfo(mint: string): Promise<TokenInfo> {
   const j = await cg(`/onchain/networks/solana/tokens/${mint}/info`)

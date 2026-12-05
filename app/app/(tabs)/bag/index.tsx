@@ -5,11 +5,13 @@ import React, { useState } from 'react'
 import { Pressable, TextInput, View } from 'react-native'
 import { Attribution, Bar, Big, Btn, C, Card, DoorBadge, Loading, Screen, T, TokenIcon } from '@/components/ui'
 import { useBag, useWalletView } from '@/components/use-wallet-view'
-import { HoldingRow } from '@/lib/exit'
+import { DEMO_BAG, DEMO_POSITION_USD, HoldingRow } from '@/lib/exit'
 import { amount as fmtAmount, ago, short, usd } from '@/lib/format'
 import { isValidAddress } from '@/lib/rpc'
 import { setState, useStore } from '@/lib/store'
 import { SAMPLE_WALLETS } from '@/lib/config'
+
+const DEMO_USD = usd(DEMO_POSITION_USD).replace(/\.00$/, '')
 
 export default function BagScreen() {
   const { address, own, isOwn } = useWalletView()
@@ -17,18 +19,20 @@ export default function BagScreen() {
   const bag = useBag(address, setProgress)
   const [picking, setPicking] = useState(false)
   const watch = useStore((s) => s.watch)
+  const isDemo = address === DEMO_BAG
+  const openDemo = () => void setState(() => ({ viewAddress: DEMO_BAG }))
 
   return (
     <>
       <Stack.Screen options={{ title: 'Your bag, for real' }} />
       <Screen refreshing={bag.isFetching && !!bag.data} onRefresh={() => bag.refetch()}>
         <Pressable onPress={() => setPicking((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: C.card2, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10 }}>
-          <MaterialIcons name={isOwn ? 'account-circle' : 'visibility'} size={16} color={isOwn ? C.green : C.blue} />
+          <MaterialIcons name={isOwn ? 'account-circle' : isDemo ? 'science' : 'visibility'} size={16} color={isOwn ? C.green : isDemo ? C.exit : C.blue} />
           <T small bold>
-            {address ? short(address, 5) : 'No wallet'}
+            {isDemo ? 'Demo bag' : address ? short(address, 5) : 'No wallet'}
           </T>
           <T small muted>
-            {isOwn ? 'your wallet' : 'read-only view'}
+            {isOwn ? 'your wallet' : isDemo ? `${DEMO_USD} in each trending token` : 'read-only view'}
           </T>
           <MaterialIcons name={picking ? 'expand-less' : 'expand-more'} size={16} color={C.muted} />
         </Pressable>
@@ -80,8 +84,9 @@ export default function BagScreen() {
               <Card>
                 <T>This wallet holds no priced tokens on Solana mainnet{bag.data.dust ? ` (${bag.data.dust} dust or unpriced)` : ''}.</T>
                 <T muted small style={{ marginTop: 6 }}>
-                  On the Fake Wallet or a fresh wallet, open any public wallet from the address picker above to see a real long-tail bag.
+                  On the Fake Wallet or a fresh wallet, open the demo bag: a {DEMO_USD} position in each of today's trending Solana tokens from Coingecko, priced and exit-quoted live.
                 </T>
+                <Btn title="Open the demo bag" icon="science" kind="primary" onPress={openDemo} style={{ marginTop: 12 }} />
               </Card>
             ) : (
               <Card title={`Holdings, worst exit first`} right={<T small muted>{`${bag.data.rows.length} tokens`}</T>} style={{ paddingHorizontal: 0 }}>
@@ -90,12 +95,22 @@ export default function BagScreen() {
                 ))}
               </Card>
             )}
+            {isDemo ? (
+              <T small muted style={{ textAlign: 'center' }}>
+                Hypothetical {DEMO_USD} positions in Coingecko's trending Solana pools right now. Exit quotes are real Jupiter quotes for those amounts.
+              </T>
+            ) : null}
+            {bag.data.truncated ? (
+              <T small style={{ textAlign: 'center', color: C.amber }}>
+                Large wallet: priced the first {bag.data.rows.length + bag.data.dust} token accounts, {bag.data.truncated} more not read. The Coingecko wallet API ranks holdings by value when the proxy has an Analyst key.
+              </T>
+            ) : null}
             {bag.data.dust ? (
               <T small muted style={{ textAlign: 'center' }}>
                 {bag.data.dust} more token(s) under $1 or without a Coingecko price are hidden.
               </T>
             ) : null}
-            <Attribution source={bag.data.source} extra={`Holdings via ${bag.data.holdingsSource === 'coingecko-wallet' ? 'Coingecko wallet API' : 'Solana RPC'} · exit quotes via Jupiter`} />
+            <Attribution source={bag.data.source} extra={`${bag.data.holdingsSource === 'demo' ? 'Tokens from Coingecko trending pools' : `Holdings via ${bag.data.holdingsSource === 'coingecko-wallet' ? 'Coingecko wallet API' : 'Solana RPC'}`} · exit quotes via Jupiter`} />
           </>
         ) : null}
       </Screen>
@@ -170,6 +185,12 @@ function AddressPicker({ own, onDone }: { own: string | null; onDone: () => void
         <Btn title="Open read-only" kind="primary" disabled={!ok} onPress={() => go(text)} style={{ flex: 1 }} />
         {own ? <Btn title="My wallet" kind="ghost" onPress={() => go(null)} style={{ flex: 1 }} /> : null}
       </View>
+      <Pressable onPress={() => go(DEMO_BAG)} style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <MaterialIcons name="science" size={16} color={C.exit} />
+        <T small style={{ color: C.exit, flex: 1 }}>
+          Demo bag: {DEMO_USD} in each of today's trending Solana tokens (Coingecko)
+        </T>
+      </Pressable>
       {SAMPLE_WALLETS.length ? (
         <View style={{ marginTop: 10, gap: 6 }}>
           <T small muted>

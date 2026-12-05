@@ -117,10 +117,10 @@ export function TokenIcon({ uri, symbol, size = 36 }: { uri?: string | null; sym
 export function KV({ k, v, color }: { k: string; v: ReactNode; color?: string }) {
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5, gap: 12 }}>
-      <T muted style={{ flexShrink: 1 }}>
+      <T muted style={{ flexShrink: 0, maxWidth: '55%' }}>
         {k}
       </T>
-      {typeof v === 'string' || typeof v === 'number' ? <T style={{ color: color ?? C.text, fontWeight: '600', textAlign: 'right', flexShrink: 1 }}>{v}</T> : v}
+      {typeof v === 'string' || typeof v === 'number' ? <T style={{ color: color ?? C.text, fontWeight: '600', textAlign: 'right', flex: 1 }}>{v}</T> : v}
     </View>
   )
 }
@@ -142,7 +142,7 @@ export function Attribution({ source, extra }: { source?: string; extra?: string
 export function Bar({ exit, paper }: { exit: number; paper: number }) {
   const f = paper > 0 ? Math.max(0, Math.min(1, exit / paper)) : 0
   return (
-    <View style={{ height: 10, borderRadius: 5, backgroundColor: '#3A1518', overflow: 'hidden', flexDirection: 'row' }}>
+    <View style={{ height: 10, borderRadius: 5, backgroundColor: paper > 0 ? '#3A1518' : C.line, overflow: 'hidden', flexDirection: 'row' }}>
       <View style={{ width: `${f * 100}%`, backgroundColor: C.green }} />
     </View>
   )

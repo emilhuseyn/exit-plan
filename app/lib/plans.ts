@@ -64,6 +64,14 @@ export async function createNonceAccount(network: Network, owner: PublicKey, pla
   const existing = await readNonce(c, addr)
   if (existing) return { address: addr, nonce: existing.nonce }
   const lamports = await c.getMinimumBalanceForRentExemption(NONCE_ACCOUNT_LENGTH)
+  const balance = await c.getBalance(owner)
+  if (balance < lamports + 20_000) {
+    const need = ((lamports + 20_000) / 1e9).toFixed(4)
+    throw new Error(
+      `This wallet has ${(balance / 1e9).toFixed(4)} SOL on ${network}. Arming needs about ${need} SOL: rent for the plan's nonce account (returned when you cancel) plus fees.` +
+        (network === 'devnet' ? ' Get devnet SOL in Settings.' : ''),
+    )
+  }
   const ixs = [
     SystemProgram.createAccountWithSeed({
       fromPubkey: owner,

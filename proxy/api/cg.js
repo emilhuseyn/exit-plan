@@ -21,6 +21,7 @@ const ALLOWED = [
   /^\/onchain\/networks\/solana\/pools\/[1-9A-HJ-NP-Za-km-z]{32,44}\/ohlcv\/(minute|hour|day)$/,
   /^\/onchain\/simple\/networks\/solana\/token_price\/[1-9A-HJ-NP-Za-km-z,]{32,2000}$/,
   /^\/onchain\/wallets\/[1-9A-HJ-NP-Za-km-z]{32,44}\/balances$/,
+  /^\/onchain\/networks\/solana\/trending_pools$/,
   /^\/simple\/price$/,
   /^\/search$/,
 ]
@@ -33,6 +34,7 @@ const TTL = [
   [/\/liquidity_events$|\/trades$/, 30],
   [/\/top_holders$|\/holders_chart$|\/info$/, 600],
   [/\/ohlcv\//, 120],
+  [/\/trending_pools$/, 300],
 ]
 
 function ttlFor(path) {
