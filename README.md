@@ -6,7 +6,7 @@ Exit Plan is a native Android app for the Solana Seeker. It reads any Solana wal
 
 Built for the Superteam x Coingecko "Long Tail" hackathon, Seeker Mobile Apps track. All code in this repository was written from 1 December 2026 onwards, starting from the official `expo-web3js-wallet` template (`npx solana-mobile@latest create`).
 
-- APK: `<GitHub release link>`
+- APK: https://github.com/emilhuseyn/exit-plan/releases/latest/download/exit-plan.apk
 - Demo video (3 min): `<video link>`
 - Coingecko proxy: https://exit-plan-proxy.vercel.app
 

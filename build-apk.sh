@@ -18,8 +18,8 @@ robocopy '$REPO\\app\\node_modules' '$SHORT\\app\\node_modules' /E /XD .cxx /NFL
 robocopy '$REPO\\app\\android' '$SHORT\\app\\android' /E /XD '$REPO\\app\\android\\.gradle' '$REPO\\app\\android\\build' '$REPO\\app\\android\\app\\build' .cxx /NFL /NDL /NJH /NJS /NP /R:1 /W:1 | Out-Null; if (\$LASTEXITCODE -ge 8) { exit 1 }
 exit 0"
 cd "$(cygpath -u "$SHORT")/app/android"
-export JAVA_HOME="C:/Users/Emil/jdk21/jdk-21.0.11+10"
-export ANDROID_HOME="C:/Users/Emil/AppData/Local/Android/Sdk"
+export JAVA_HOME="${JAVA_HOME:?set JAVA_HOME to a JDK 17-21}"
+export ANDROID_HOME="${ANDROID_HOME:-$LOCALAPPDATA/Android/Sdk}"
 export PATH="$JAVA_HOME/bin:$PATH"
 ./gradlew assembleRelease --no-daemon -x lint 2>&1
 mkdir -p "$(cygpath -u "$REPO")/release"
