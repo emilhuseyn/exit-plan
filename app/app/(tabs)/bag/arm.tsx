@@ -3,12 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 import { PublicKey } from '@solana/web3.js'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
 import React, { useMemo, useState } from 'react'
-import { Alert, TextInput, View } from 'react-native'
-import { Attribution, Btn, C, Card, Chip, KV, Screen, T } from '@/components/ui'
+import { TextInput, View } from 'react-native'
+import { alertWhenActive, Attribution, Btn, C, Card, Chip, KV, Screen, T } from '@/components/ui'
 import { useSigner, useWalletView } from '@/components/use-wallet-view'
 import { amount as fmtAmount, price as fmtPrice, usd } from '@/lib/format'
 import { armPlan, newPlanId, previewArm } from '@/lib/plans'
-import { useStore } from '@/lib/store'
+import { log, useStore } from '@/lib/store'
 import { ensureNotificationPermission, registerGuardTask } from '@/lib/guard'
 
 const SHARES = [25, 50, 100]
@@ -29,6 +29,7 @@ export default function ArmScreen() {
   const [custom, setCustom] = useState('')
   const [step, setStep] = useState('')
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
 
   const rawAmount = useMemo(() => ((BigInt(p.raw) * BigInt(share)) / 100n).toString(), [p.raw, share])
   const amount = (Number(p.amount) * share) / 100
@@ -50,6 +51,7 @@ export default function ArmScreen() {
   async function arm() {
     if (!own) return
     setBusy(true)
+    setError('')
     try {
       await ensureNotificationPermission()
       setStep('Wallet prompt 1 of 2: create this plan’s nonce account')
@@ -79,12 +81,17 @@ export default function ArmScreen() {
       )
       await registerGuardTask().catch(() => {})
       setStep('')
-      Alert.alert('Exit armed', `Your phone now holds a signed exit for ${fmtAmount(plan.amount)} ${plan.symbol}. It fires when the trigger hits and cannot pay less than ${usd(plan.floorUsd)}.`, [
+      void alertWhenActive('Exit armed', `Your phone now holds a signed exit for ${fmtAmount(plan.amount)} ${plan.symbol}. It fires when the trigger hits and cannot pay less than ${usd(plan.floorUsd)}.`, [
         { text: 'See plans', onPress: () => router.replace('/(tabs)/plans') },
       ])
     } catch (e: any) {
       setStep('')
-      Alert.alert('Not armed', String(e?.message ?? e).slice(0, 300))
+      // Shown inline too: an Alert raised while the wallet activity is closing can be dropped.
+      const msg = String(e?.message ?? e).slice(0, 300)
+      setError(msg)
+      console.warn('[arm] not armed:', msg)
+      await log(`Not armed: ${msg}`, 'error').catch(() => {})
+      void alertWhenActive('Not armed', msg)
     } finally {
       setBusy(false)
     }
@@ -190,6 +197,11 @@ export default function ArmScreen() {
             <T bold style={{ color: C.exit }}>
               {step}
             </T>
+          </Card>
+        ) : null}
+        {error ? (
+          <Card style={{ borderColor: C.exit }}>
+            <T bold style={{ color: C.exit }}>Not armed: {error}</T>
           </Card>
         ) : null}
         <Btn title={network === 'mainnet' ? 'Arm exit (2 wallet prompts)' : 'Arm devnet rehearsal (2 wallet prompts)'} icon="bolt" busy={busy} disabled={!own || floorUsd <= 0 || (network === 'mainnet' && !preview.data)} onPress={() => void arm()} />

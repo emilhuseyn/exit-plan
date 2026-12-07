@@ -2,7 +2,7 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons'
 import { Stack } from 'expo-router'
 import React, { useState } from 'react'
 import { Alert, Linking, Pressable, View } from 'react-native'
-import { Attribution, Btn, C, Card, KV, Screen, T } from '@/components/ui'
+import { alertWhenActive, Attribution, Btn, C, Card, KV, Screen, T } from '@/components/ui'
 import { explorerAccount, explorerTx } from '@/components/cluster/cluster-provider'
 import { useSigner, useWalletView } from '@/components/use-wallet-view'
 import { ago, amount as fmtAmount, price as fmtPrice, short, usd } from '@/lib/format'
@@ -180,7 +180,7 @@ function PlanCard({ plan }: { plan: Plan }) {
               try {
                 await cancelPlan(plan, signer)
               } catch (e: any) {
-                Alert.alert('Could not cancel', String(e?.message ?? e).slice(0, 200))
+                void alertWhenActive('Could not cancel', String(e?.message ?? e).slice(0, 200))
               }
               setBusy('')
             }}

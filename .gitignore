@@ -15,3 +15,4 @@ app/.claude/
 .vercel/
 proxy/.vercel/
 release/
+video/

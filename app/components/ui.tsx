@@ -1,9 +1,26 @@
 import MaterialIcons from '@expo/vector-icons/MaterialIcons'
 import { Image } from 'expo-image'
 import React, { PropsWithChildren, ReactNode } from 'react'
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native'
+import { ActivityIndicator, Alert, AlertButton, AppState, Linking, Pressable, RefreshControl, ScrollView, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native'
 import { CG_ATTRIBUTION_URL } from '@/lib/config'
 import type { Door } from '@/lib/exit'
+
+// An Alert raised while the wallet activity is still closing is dropped on
+// Android, so results that arrive from the wallet wait until the app is in front.
+export async function alertWhenActive(title: string, message?: string, buttons?: AlertButton[]) {
+  if (AppState.currentState !== 'active') {
+    await new Promise<void>((resolve) => {
+      const sub = AppState.addEventListener('change', (s) => {
+        if (s === 'active') {
+          sub.remove()
+          resolve()
+        }
+      })
+    })
+  }
+  await new Promise((r) => setTimeout(r, 400))
+  Alert.alert(title, message, buttons)
+}
 
 export const C = {
   bg: '#0B0F14',

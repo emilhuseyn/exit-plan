@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
 import React, { useState } from 'react'
 import { Alert, Linking, View } from 'react-native'
-import { Attribution, Big, Btn, C, Card, DoorBadge, KV, Loading, Screen, T, TokenIcon } from '@/components/ui'
+import { alertWhenActive, Attribution, Big, Btn, C, Card, DoorBadge, KV, Loading, Screen, T, TokenIcon } from '@/components/ui'
 import { useSigner, useWalletView } from '@/components/use-wallet-view'
 import { buildTokenReport, DEMO_BAG, exitQuote, judgeDoor, safeSellUsd } from '@/lib/exit'
 import { amount as fmtAmount, ago, pct, price as fmtPrice, short, usd } from '@/lib/format'
@@ -76,9 +76,9 @@ export default function TokenScreen() {
         const sig = await signer.signAndSend(tx, slot)
         await log(`Exited ${m.symbol} now: ${short(sig, 6)}`, 'fire')
         qc.invalidateQueries({ queryKey: ['bag'] })
-        Alert.alert('Exit sent', `Swapped ${m.symbol} to USDC.`, [{ text: 'View', onPress: () => Linking.openURL(explorerTx(sig, 'mainnet')) }, { text: 'OK' }])
+        void alertWhenActive('Exit sent', `Swapped ${m.symbol} to USDC.`, [{ text: 'View', onPress: () => Linking.openURL(explorerTx(sig, 'mainnet')) }, { text: 'OK' }])
       } catch (e: any) {
-        Alert.alert('Exit failed', String(e?.message ?? e).slice(0, 300))
+        void alertWhenActive('Exit failed', String(e?.message ?? e).slice(0, 300))
       } finally {
         setExiting(false)
       }

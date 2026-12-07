@@ -46,14 +46,21 @@ async function readNonce(c: Connection, addr: PublicKey): Promise<{ nonce: strin
 
 async function confirm(c: Connection, signature: string, timeoutMs = 45000) {
   const start = Date.now()
+  let netErr: unknown = null
   while (Date.now() - start < timeoutMs) {
-    const st = await c.getSignatureStatuses([signature])
-    const s = st.value[0]
+    let s: Awaited<ReturnType<Connection['getSignatureStatuses']>>['value'][number] = null
+    try {
+      s = (await c.getSignatureStatuses([signature])).value[0]
+    } catch (e) {
+      // Right after the wallet hands control back, Android can give the app no
+      // network for a moment (DNS fails). Keep polling instead of giving up.
+      netErr = e
+    }
     if (s?.err) throw new Error(`Transaction failed: ${JSON.stringify(s.err)}`)
     if (s?.confirmationStatus === 'confirmed' || s?.confirmationStatus === 'finalized') return
     await new Promise((r) => setTimeout(r, 1500))
   }
-  throw new Error('Not confirmed in time (it may still land)')
+  throw new Error(`Not confirmed in time (it may still land)${netErr ? `: ${String((netErr as any)?.message ?? netErr).slice(0, 120)}` : ''}`)
 }
 
 // Step 1 (wallet prompt 1): create the plan's own nonce account, derived from
@@ -92,7 +99,7 @@ export async function createNonceAccount(network: Network, owner: PublicKey, pla
   const sig = await signer.signAndSend(new VersionedTransaction(msg), slot)
   await confirm(c, sig)
   for (let i = 0; i < 10; i++) {
-    const n = await readNonce(c, addr)
+    const n = await readNonce(c, addr).catch(() => null)
     if (n) return { address: addr, nonce: n.nonce }
     await new Promise((r) => setTimeout(r, 1000))
   }

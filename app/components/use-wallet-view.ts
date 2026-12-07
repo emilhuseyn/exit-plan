@@ -1,7 +1,7 @@
 import { useMobileWallet } from '@wallet-ui/react-native-web3js'
 import { useQuery } from '@tanstack/react-query'
 import { VersionedTransaction } from '@solana/web3.js'
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { buildBag } from '@/lib/exit'
 import { Signer } from '@/lib/plans'
 import { useStore } from '@/lib/store'
@@ -34,19 +34,25 @@ export function useBag(address: string | null, onProgress?: (m: string) => void)
   })
 }
 
+// wallet-ui binds the auth token into these callbacks, and a wallet may reissue
+// the token in every session. A flow with two prompts (arming) must call the
+// newest callbacks, or the second prompt sends a revoked token and the wallet
+// asks to authorize again (Fake Wallet even creates a new account).
 export function useSigner(): Signer {
   const { signAndSendTransactions, signTransactions } = useMobileWallet()
+  const latest = useRef({ signAndSendTransactions, signTransactions })
+  latest.current = { signAndSendTransactions, signTransactions }
   return useMemo(
     () => ({
       signAndSend: async (tx: VersionedTransaction, minContextSlot: number) => {
-        const sig = await signAndSendTransactions(tx, minContextSlot)
+        const sig = await latest.current.signAndSendTransactions(tx, minContextSlot)
         return typeof sig === 'string' ? sig : (sig as any)[0]
       },
       sign: async (tx: VersionedTransaction) => {
-        const out = await signTransactions(tx)
+        const out = await latest.current.signTransactions(tx)
         return (Array.isArray(out) ? out[0] : out) as VersionedTransaction
       },
     }),
-    [signAndSendTransactions, signTransactions],
+    [],
   )
 }
